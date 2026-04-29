@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Assigned Patients - Hospital Queue Optimizer{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title" style="margin: 0;">👨‍⚕️ Currently Assigned Patients</h2>
+        <button class="btn btn-primary" onclick="loadAssigned()">🔄 Refresh</button>
+    </div>
+    <div id="assigned-list" style="padding: 1rem;">
+        <div class="loading">Loading assigned patients...</div>
+    </div>
+</div>
+
+<script>
+    async function loadAssigned() {
+        const container = document.getElementById('assigned-list');
+        try {
+            const assignedData = await fetchAPI('/api/assigned-patients');
+            const assignedPatients = assignedData.assigned || [];
+
+            if (assignedPatients.length === 0) {
+                container.innerHTML = '<div class="empty-state">✅ No patients currently assigned - All doctors are available</div>';
+                return;
+            }
+
+            const groupedByDoctor = {};
+            assignedPatients.forEach(a => {
+                const doctorName = a.doctor ? a.doctor.name : 'Unassigned';
+                if (!groupedByDoctor[doctorName]) groupedByDoctor[doctorName] = [];
+                groupedByDoctor[doctorName].push(a);
+            });
+
+            let html = '';
+            for (const [doctorName, patients] of Object.entries(groupedByDoctor)) {
+                html += `<div class="doctor-card" style="margin-bottom: 20px;">
+                    <div class="doctor-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+                        <div class="doctor-info">
+                            <h3 style="color: white;">👨‍⚕️ ${doctorName}</h3>
+                            <div class="doctor-meta"><span class="badge" style="background: rgba(255,255,255,0.3);">${patients.length} active patient(s)</span></div>
+                        </div>
+                    </div>
+                    <div class="patient-table-container" style="padding: 20px;">
+                        <table class="data-table"><thead><tr><th>Patient ID</th><th>Patient Name</th><th>Age</th><th>Severity</th><th>Department</th><th>Room</th><th>Status</th><th>Consultation Time</th><th>Action</th></tr></thead><tbody>${patients.map(a => `<tr><td><strong>#${a.patient.id}</strong></td><td>${a.patient.name}</td><td>${a.patient.age}</td><td><span class="severity-${a.patient.severity}">Severity ${a.patient.severity}</span></td><td>${a.patient.department}</td><td>Room ${a.room ? a.room.room_number : '<span style="color:#e67e22;">⏳ Waiting</span>'}</td><td><span class="badge badge-${a.status.replace('_', '-')}">${a.status.replace('_', ' ')}</span></td><td>${a.consultation_start_time ? new Date(a.consultation_start_time).toLocaleTimeString() : (a.assigned_time ? new Date(a.assigned_time).toLocaleTimeString() : 'N/A')}</td><td><button class="btn btn-success btn-sm" onclick="completeConsultation(${a.patient.id}, '${a.patient.name}')">✅ Complete</button> <a href="/patient/${a.patient.id}" class="btn btn-info btn-sm" style="background:#17a2b8; color:white; text-decoration:none; display:inline-block;">📋 View</a></td></tr>`).join('')}</tbody></table>
+                    </div>
+                </div>`;
+            }
+            container.innerHTML = html;
+        } catch (error) {
+            container.innerHTML = '<div class="empty-state">❌ Error loading assigned patients</div>';
+        }
+    }
+
+    async function completeConsultation(patientId, name) {
+        const needsAdmission = confirm(`Does ${name} need admission to hospital?\n\nOK = Admit\nCancel = Discharge`);
+        let stayHours = 0;
+        if (needsAdmission) stayHours = parseInt(prompt('Expected stay hours:', '24')) || 24;
+
+        const result = await fetchAPI(`/api/complete/${patientId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ needs_admission: needsAdmission, stay_hours: stayHours })
+        });
+        if (result.success) {
+            showNotification(`✅ Completed for ${name}`, 'success');
+            loadAssigned();
+            if (typeof loadDashboard === 'function') loadDashboard();
+        } else {
+            showNotification('Error: ' + result.message, 'error');
+        }
+    }
+
+    loadAssigned();
+    setInterval(loadAssigned, 5000);
+</script>
+{% endblock %}

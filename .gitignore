@@ -1,0 +1,186 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+env.bak/
+venv.bak/
+pythonenv*
+
+# Flask
+instance/
+.webassets-cache
+.env
+.flaskenv
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Data files (contains generated patient data)
+data/*.json
+data/*.csv
+data/*.db
+!data/.gitkeep
+
+# Logs and debugging
+*.log
+*.pid
+*.seed
+*.pid.lock
+*.pytest_cache/
+*.coverage
+*.tox
+*.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Secrets and keys
+*.pem
+*.key
+*.crt
+secrets/
+config/secrets.py
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
+*.egg
+MANIFEST
+
+# Testing
+htmlcov/
+.tox/
+.coverage
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+
+# Documentation
+docs/_build/
+site/
+
+# OS specific
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# Backup files
+*.bak
+*.backup
+*.tmp
+*.temp
+backup_*.json
+*.old
+
+# Project specific
+hospital_queue.db
+patients_data_backup_*.json
+*.pid
+*.socket
+*.lock
+
+# Logs from the application
+logs/
+*.log
+error.log
+access.log
+
+# Virtual environment (already covered above but explicit)
+venv/
+.venv/
+ENV/
+env/
+
+# Python version specific
+.python-version
+pyvenv.cfg
+
+# Coverage reports
+.coverage
+.coverage.*
+htmlcov/
+
+# MyPy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# Profiling data
+.prof
+*.prof
+
+# Database migrations
+alembic/
+migrations/versions/*.py
+!migrations/versions/__init__.py
+
+# Cache directories
+.cache/
+.cache_*/
+*.cache
+
+# Uploads
+uploads/
+static/uploads/
+media/
+
+# Environment specific
+.env.development
+.env.production
+.env.staging
+
+# Docker
+.dockerignore
+docker-compose.override.yml
+*.tar.gz
+*.docker
+
+# Node (if any frontend tools)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json

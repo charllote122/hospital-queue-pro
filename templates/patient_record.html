@@ -1,0 +1,420 @@
+<!-- templates/patient_record.html -->
+{% extends "base.html" %}
+
+{% block title %}Patient Record - Hospital Queue Optimizer{% endblock %}
+
+{% block extra_css %}
+<style>
+    .record-section {
+        background: white;
+        border-radius: 10px;
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .record-section h3 {
+        color: #667eea;
+        margin-bottom: 1rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid #e0e0e0;
+    }
+
+    .info-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 1rem;
+    }
+
+    .info-item {
+        padding: 0.75rem;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+
+    .info-label {
+        font-weight: 600;
+        color: #666;
+        font-size: 0.85rem;
+        margin-bottom: 0.25rem;
+    }
+
+    .info-value {
+        font-size: 1rem;
+        color: #333;
+        word-break: break-word;
+    }
+
+    .timeline {
+        position: relative;
+        padding-left: 2rem;
+    }
+
+    .timeline-item {
+        position: relative;
+        padding-bottom: 1.5rem;
+        border-left: 2px solid #e0e0e0;
+        padding-left: 1.5rem;
+        margin-left: 0.5rem;
+    }
+
+    .timeline-item::before {
+        content: "●";
+        position: absolute;
+        left: -0.65rem;
+        top: 0;
+        color: #667eea;
+        font-size: 1.2rem;
+    }
+
+    .timeline-item:last-child {
+        border-left: none;
+    }
+
+    .timeline-time {
+        font-size: 0.8rem;
+        color: #999;
+        margin-bottom: 0.25rem;
+    }
+
+    .timeline-title {
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 0.25rem;
+    }
+
+    .timeline-description {
+        font-size: 0.9rem;
+        color: #666;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 1rem;
+        margin-top: 1.5rem;
+        flex-wrap: wrap;
+    }
+
+    .btn {
+        padding: 0.5rem 1rem;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 0.9rem;
+        transition: all 0.3s;
+    }
+
+    .btn-primary {
+        background: #007bff;
+        color: white;
+    }
+
+    .btn-success {
+        background: #28a745;
+        color: white;
+    }
+
+    .btn-info {
+        background: #17a2b8;
+        color: white;
+    }
+
+    .btn-warning {
+        background: #ffc107;
+        color: #333;
+    }
+
+    .btn:hover {
+        opacity: 0.8;
+        transform: translateY(-1px);
+    }
+
+    .vital-signs {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 1rem;
+        margin-top: 1rem;
+    }
+
+    .vital-card {
+        text-align: center;
+        padding: 1rem;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 10px;
+    }
+
+    .vital-value {
+        font-size: 1.5rem;
+        font-weight: bold;
+    }
+
+    .vital-label {
+        font-size: 0.8rem;
+        opacity: 0.9;
+    }
+
+    .back-button {
+        margin-bottom: 1rem;
+        display: inline-block;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="back-button">
+    <button class="btn btn-info" onclick="window.history.back()">← Back</button>
+</div>
+
+<div class="card">
+    <div class="card-title">📋 Patient Medical Record</div>
+    <div id="patient-record">
+        <div class="loading">Loading patient record...</div>
+    </div>
+</div>
+
+<script>
+    const patientId = {{ patient_id }};
+
+    // Simulated vital signs (in a real system, this would come from API)
+    const getVitalSigns = (age, severity) => {
+        return {
+            bp: severity > 3 ? "140/90" : "120/80",
+            heartRate: severity > 3 ? Math.floor(Math.random() * (110 - 90 + 1) + 90) : Math.floor(Math.random() * (80 - 60 + 1) + 60),
+            temperature: severity > 3 ? "38.5°C" : "36.6°C",
+            oxygenLevel: severity > 3 ? "94%" : "98%"
+        };
+    };
+
+    async function loadPatientRecord() {
+        try {
+            const data = await fetchAPI(`/api/patient/${patientId}`);
+
+            if (data && !data.error) {
+                const vitals = getVitalSigns(data.age, data.severity);
+
+                const html = `
+                    <div class="record-section">
+                        <h3>📊 Vital Signs</h3>
+                        <div class="vital-signs">
+                            <div class="vital-card">
+                                <div class="vital-value">${vitals.bp}</div>
+                                <div class="vital-label">Blood Pressure</div>
+                            </div>
+                            <div class="vital-card">
+                                <div class="vital-value">${vitals.heartRate}</div>
+                                <div class="vital-label">Heart Rate (bpm)</div>
+                            </div>
+                            <div class="vital-card">
+                                <div class="vital-value">${vitals.temperature}</div>
+                                <div class="vital-label">Temperature</div>
+                            </div>
+                            <div class="vital-card">
+                                <div class="vital-value">${vitals.oxygenLevel}</div>
+                                <div class="vital-label">Oxygen Level</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="record-section">
+                        <h3>👤 Personal Information</h3>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <div class="info-label">Full Name</div>
+                                <div class="info-value"><strong>${data.name}</strong></div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Patient ID</div>
+                                <div class="info-value">#${data.id}</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Age</div>
+                                <div class="info-value">${data.age} years</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Blood Type</div>
+                                <div class="info-value">${data.blood_type || 'Unknown'}</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Contact Number</div>
+                                <div class="info-value">${data.contact || 'Not provided'}</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Emergency Contact</div>
+                                <div class="info-value">${data.emergency_contact || 'Not provided'}</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="record-section">
+                        <h3>🏥 Medical Information</h3>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <div class="info-label">Severity Level</div>
+                                <div class="info-value"><span class="badge severity-${data.severity}">Level ${data.severity}</span></div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Department</div>
+                                <div class="info-value">${data.department}</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Symptoms</div>
+                                <div class="info-value">${data.symptoms || 'Not recorded'}</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Diagnosis</div>
+                                <div class="info-value">${data.diagnosis || 'Pending diagnosis'}</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Prescription</div>
+                                <div class="info-value">${data.prescription || 'None prescribed'}</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="record-section">
+                        <h3>⏱️ Visit Timeline</h3>
+                        <div class="timeline">
+                            <div class="timeline-item">
+                                <div class="timeline-time">${new Date(data.arrival_time).toLocaleString()}</div>
+                                <div class="timeline-title">Arrival at Hospital</div>
+                                <div class="timeline-description">Patient registered at ${data.department} department</div>
+                            </div>
+                            
+                            ${data.assigned_time ? `
+                            <div class="timeline-item">
+                                <div class="timeline-time">${new Date(data.assigned_time).toLocaleString()}</div>
+                                <div class="timeline-title">Assigned to Doctor</div>
+                                <div class="timeline-description">Assigned to ${data.assigned_doctor_name || 'Doctor'} in Room ${data.assigned_room_number || 'N/A'}</div>
+                            </div>
+                            ` : ''}
+                            
+                            ${data.treatment_start_time ? `
+                            <div class="timeline-item">
+                                <div class="timeline-time">${new Date(data.treatment_start_time).toLocaleString()}</div>
+                                <div class="timeline-title">Treatment Started</div>
+                                <div class="timeline-description">Medical examination and treatment began</div>
+                            </div>
+                            ` : ''}
+                            
+                            ${data.treatment_end_time ? `
+                            <div class="timeline-item">
+                                <div class="timeline-time">${new Date(data.treatment_end_time).toLocaleString()}</div>
+                                <div class="timeline-title">Treatment Completed</div>
+                                <div class="timeline-description">Patient treatment completed and discharged</div>
+                            </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                    
+                    <div class="record-section">
+                        <h3>👨‍⚕️ Current Assignment</h3>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <div class="info-label">Current Status</div>
+                                <div class="info-value"><span class="badge badge-${data.status}">${data.status.toUpperCase()}</span></div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Assigned Doctor</div>
+                                <div class="info-value">${data.assigned_doctor_name || 'Not assigned yet'}</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Room Number</div>
+                                <div class="info-value">${data.assigned_room_number ? `Room ${data.assigned_room_number}` : 'Not assigned'}</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Waiting Time</div>
+                                <div class="info-value">${data.waiting_time || '0'} minutes</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    ${data.assignment_history && data.assignment_history.length > 0 ? `
+                    <div class="record-section">
+                        <h3>📜 Assignment History</h3>
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Doctor</th>
+                                    <th>Room</th>
+                                    <th>Assigned Time</th>
+                                    <th>Completed Time</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${data.assignment_history.map(h => `
+                                    <tr>
+                                        <td><strong>${h.doctor}</strong></td>
+                                        <td>Room ${h.room}</td>
+                                        <td>${new Date(h.assigned_time).toLocaleString()}</td>
+                                        <td>${h.completed_time ? new Date(h.completed_time).toLocaleString() : 'In progress'}</td>
+                                        <td><span class="badge badge-${h.status === 'completed' ? 'completed' : 'assigned'}">${h.status}</span></td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    ` : ''}
+                    
+                    ${data.notes ? `
+                    <div class="record-section">
+                        <h3>📝 Clinical Notes</h3>
+                        <div style="background: #f8f9fa; padding: 1rem; border-radius: 8px;">
+                            ${data.notes}
+                        </div>
+                    </div>
+                    ` : ''}
+                    
+                    <div class="action-buttons">
+                        <button class="btn btn-primary" onclick="window.print()">🖨️ Print Record</button>
+                        <button class="btn btn-info" onclick="window.location.href='/history'">📋 View All Records</button>
+                        <button class="btn btn-success" onclick="window.location.href='/queue'">➕ New Patient Visit</button>
+                    </div>
+                `;
+
+                document.getElementById('patient-record').innerHTML = html;
+            } else {
+                document.getElementById('patient-record').innerHTML = `
+                    <div class="loading">
+                        <p>❌ Patient not found</p>
+                        <button class="btn btn-primary" onclick="window.location.href='/history'" style="margin-top: 1rem;">Back to Patient List</button>
+                    </div>
+                `;
+            }
+        } catch (error) {
+            console.error('Error loading patient record:', error);
+            document.getElementById('patient-record').innerHTML = `
+                <div class="loading">
+                    <p>❌ Error loading patient record</p>
+                    <button class="btn btn-primary" onclick="loadPatientRecord()" style="margin-top: 1rem;">Retry</button>
+                </div>
+            `;
+        }
+    }
+
+    // Add print styles
+    const style = document.createElement('style');
+    style.textContent = `
+        @media print {
+            .navbar, .back-button, .action-buttons, .stats-bar {
+                display: none !important;
+            }
+            .record-section {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            body {
+                background: white;
+                padding: 0;
+            }
+            .main-content {
+                padding: 0;
+            }
+        }
+    `;
+    document.head.appendChild(style);
+
+    loadPatientRecord();
+</script>
+{% endblock %}

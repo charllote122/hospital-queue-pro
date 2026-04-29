@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Queue - Hospital Queue Optimizer{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">📋 Active Waiting Queue (Priority Sorted)</div>
+        <button class="btn btn-primary" onclick="loadQueue()">🔄 Refresh</button>
+    </div>
+
+    <div class="filter-group">
+        <input type="text" id="search" class="filter-input" placeholder="🔍 Search by name or ID..."
+            onkeyup="searchPatients()">
+        <select id="dept-filter" class="filter-select">
+            <option value="">All Departments</option>
+        </select>
+        <select id="severity-filter" class="filter-select">
+            <option value="">All Severities</option>
+            <option value="5">🔥 Critical Only (5)</option>
+            <option value="4">⚠️ Urgent+ (4-5)</option>
+            <option value="3">📋 Moderate+ (3-5)</option>
+        </select>
+    </div>
+
+    <div id="queue-table">
+        <div class="loading">Loading queue...</div>
+    </div>
+    <div id="pagination" class="pagination"></div>
+</div>
+
+<script>
+    let currentPage = 1;
+    let currentDept = '';
+    let currentSeverity = '';
+    let isSearching = false;
+
+    async function loadDepartments() {
+        const data = await fetchAPI('/api/departments');
+        const select = document.getElementById('dept-filter');
+        if (data.departments) {
+            select.innerHTML = '<option value="">All Departments</option>';
+            data.departments.forEach(dept => {
+                const option = document.createElement('option');
+                option.value = dept;
+                option.textContent = dept;
+                select.appendChild(option);
+            });
+        }
+    }
+
+    async function loadQueue() {
+        if (isSearching) return;
+        let url = `/api/queue?page=${currentPage}&per_page=20`;
+        if (currentDept) url += `&department=${encodeURIComponent(currentDept)}`;
+        if (currentSeverity) url += `&min_severity=${currentSeverity}`;
+
+        const data = await fetchAPI(url);
+        if (data.queue && data.queue.length > 0) {
+            const html = `<table class="data-table"><thead><tr><th>ID</th><th>Name</th><th>Age</th><th>Severity</th><th>Department</th><th>Symptoms</th><th>Wait Time</th><th>Priority</th><th>Action</th></tr></thead><tbody>${data.queue.map(p => `<tr><td><strong>#${p.id}</strong></td><td>${p.name}</td><td>${p.age}</td><td><span class="severity-${p.severity}">Severity ${p.severity}</span></td><td>${p.department}</td><td>${p.symptoms || 'N/A'}</td><td>${p.waiting_time} min</td><td>🎯 ${p.priority_score}</td><td><button class="btn btn-success" onclick="assignPatient(${p.id})">Assign</button></td></tr>`).join('')}</tbody></table>`;
+            document.getElementById('queue-table').innerHTML = html;
+
+            let paginationHtml = '';
+            for (let i = 1; i <= Math.min(data.total_pages, 10); i++) {
+                paginationHtml += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+            }
+            document.getElementById('pagination').innerHTML = paginationHtml;
+        } else {
+            document.getElementById('queue-table').innerHTML = '<div class="empty-state">📭 No patients waiting in queue</div>';
+            document.getElementById('pagination').innerHTML = '';
+        }
+    }
+
+    async function searchPatients() {
+        const query = document.getElementById('search').value;
+        if (query.length >= 2) {
+            isSearching = true;
+            const data = await fetchAPI(`/api/search?q=${encodeURIComponent(query)}`);
+            if (data.results && data.results.length > 0) {
+                const html = `<table class="data-table"><thead><tr><th>ID</th><th>Name</th><th>Age</th><th>Severity</th><th>Department</th><th>Status</th><th>Action</th></tr></thead><tbody>${data.results.map(p => `<tr><td>#${p.id}</td><td>${p.name}</td><td>${p.age}</td><td><span class="severity-${p.severity}">${p.severity}</span></td><td>${p.department}</td><td><span class="badge badge-${p.status}">${p.status}</span></td><td><a href="/patient/${p.id}" class="btn btn-info">View Record</a></td></tr>`).join('')}</tbody></table>`;
+                document.getElementById('queue-table').innerHTML = html;
+                document.getElementById('pagination').innerHTML = '';
+            } else {
+                document.getElementById('queue-table').innerHTML = '<div class="empty-state">🔍 No patients found</div>';
+            }
+        } else if (query.length === 0) {
+            isSearching = false;
+            loadQueue();
+        }
+    }
+
+    async function assignPatient(id) {
+        const result = await fetchAPI(`/api/assign/${id}`, { method: 'POST' });
+        if (result.success) {
+            showNotification(result.message, 'success');
+            loadQueue();
+            if (typeof loadDashboard === 'function') loadDashboard();
+        } else {
+            showNotification('Error: ' + result.message, 'error');
+        }
+    }
+
+    function goToPage(page) {
+        currentPage = page;
+        loadQueue();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.getElementById('dept-filter').addEventListener('change', (e) => {
+        currentDept = e.target.value;
+        currentPage = 1;
+        loadQueue();
+    });
+    document.getElementById('severity-filter').addEventListener('change', (e) => {
+        currentSeverity = e.target.value;
+        currentPage = 1;
+        loadQueue();
+    });
+
+    loadDepartments();
+    loadQueue();
+    setInterval(() => { if (!isSearching) loadQueue(); }, 10000);
+</script>
+{% endblock %}

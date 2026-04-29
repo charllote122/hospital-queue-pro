@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}Doctors - Hospital Queue Optimizer{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title" style="margin: 0;">👨‍⚕️ Doctor Dashboard</h2>
+        <div>
+            <button class="btn btn-primary" onclick="loadDoctors()">🔄 Refresh</button>
+            <button class="btn btn-warning" onclick="resetDoctors()" style="background: #ff9800; color: white;">🔧 Reset
+                All Doctors</button>
+        </div>
+    </div>
+
+    <div class="filter-group">
+        <input type="text" id="searchDoctor" class="filter-input" placeholder="🔍 Search doctor by name..."
+            onkeyup="filterDoctors()">
+        <select id="statusFilter" class="filter-select" onchange="filterDoctors()">
+            <option value="">All Status</option>
+            <option value="available">Available</option>
+            <option value="busy">Busy</option>
+        </select>
+        <select id="shiftFilter" class="filter-select" onchange="filterDoctors()">
+            <option value="">All Shifts</option>
+            <option value="Morning">Morning</option>
+            <option value="Afternoon">Afternoon</option>
+            <option value="Night">Night</option>
+        </select>
+    </div>
+
+    <div id="doctors-summary" style="margin-bottom: 15px;"></div>
+    <div id="doctors-list">
+        <div class="loading">Loading doctors...</div>
+    </div>
+</div>
+
+<script>
+    let allDoctors = [];
+
+    async function loadDoctors() {
+        const container = document.getElementById('doctors-list');
+        try {
+            allDoctors = await fetchAPI('/api/doctors');
+            if (!allDoctors || allDoctors.length === 0) {
+                container.innerHTML = '<div class="empty-state">No doctors found</div>';
+                return;
+            }
+            filterDoctors();
+        } catch (error) {
+            container.innerHTML = '<div class="empty-state">❌ Error loading doctors</div>';
+        }
+    }
+
+    function filterDoctors() {
+        const searchTerm = document.getElementById('searchDoctor').value.toLowerCase();
+        const statusFilter = document.getElementById('statusFilter').value;
+        const shiftFilter = document.getElementById('shiftFilter').value;
+
+        let filtered = allDoctors.filter(doctor => {
+            const matchSearch = doctor.name.toLowerCase().includes(searchTerm);
+            const matchStatus = !statusFilter || doctor.status === statusFilter;
+            const matchShift = !shiftFilter || doctor.shift === shiftFilter;
+            return matchSearch && matchStatus && matchShift;
+        });
+
+        displayDoctors(filtered);
+    }
+
+    async function displayDoctors(doctors) {
+        const container = document.getElementById('doctors-list');
+        const assignedData = await fetchAPI('/api/assigned-patients');
+        const assignedPatients = assignedData.assigned || [];
+
+        let availableCount = doctors.filter(d => d.status === 'available').length;
+        let busyCount = doctors.filter(d => d.status === 'busy').length;
+
+        document.getElementById('doctors-summary').innerHTML = `<div style="background: #e3f2fd; padding: 12px; border-radius: 8px;">📊 <strong>${doctors.length}</strong> Doctors | ✅ <strong>${availableCount}</strong> Available | 🔴 <strong>${busyCount}</strong> Busy | 👨‍⚕️ <strong>${assignedPatients.length}</strong> Active Patients</div>`;
+
+        let html = '';
+        for (const doctor of doctors) {
+            const doctorPatients = assignedPatients.filter(a => a.doctor && a.doctor.id === doctor.id);
+            const statusClass = doctor.status === 'available' ? 'badge-available' : 'badge-busy';
+            const statusText = doctor.status === 'available' ? '✅ Available' : '🔴 Busy - In Consultation';
+
+            html += `<div class="doctor-card" data-doctor-id="${doctor.id}">
+                <div class="doctor-header" onclick="toggleDoctorPatients(${doctor.id})">
+                    <div class="doctor-info">
+                        <h3>${doctor.name} <span class="toggle-icon" id="toggle-${doctor.id}" style="font-size:20px; display:inline-block; transition:transform 0.3s;">▶</span></h3>
+                        <div class="doctor-meta">
+                            <span class="badge" style="background:#9b59b6;">${doctor.specialty || doctor.department}</span>
+                            <span class="badge" style="background:#16a085;">${doctor.department}</span>
+                            <span class="badge" style="background:#34495e;">Shift: ${doctor.shift}</span>
+                        </div>
+                    </div>
+                    <div class="doctor-stats">
+                        <span class="${statusClass}">${statusText}</span>
+                        <div style="margin-top: 8px; font-size: 12px; color: #666;">📊 Served today: ${doctor.patients_served_today || 0} patients${doctor.current_patient_id ? `<br>🩺 Current Patient ID: #${doctor.current_patient_id}` : ''}</div>
+                    </div>
+                </div>
+                <div class="doctor-patients" id="patients-${doctor.id}">
+                    ${doctorPatients.length === 0 ? '<div style="padding: 20px; text-align: center; color: #27ae60;">✅ No patients currently assigned - Doctor is free</div>' : `<table class="data-table"><thead><tr><th>Patient ID</th><th>Patient Name</th><th>Age</th><th>Severity</th><th>Department</th><th>Room</th><th>Status</th><th>Consultation Time</th><th>Action</th></tr></thead><tbody>${doctorPatients.map(a => `<tr ${a.patient.id === doctor.current_patient_id ? 'style="background: #fff3cd;"' : ''}><td><strong>#${a.patient.id}</strong>${a.patient.id === doctor.current_patient_id ? '<br><span class="badge" style="background:#ffc107; color:#333;">CURRENT</span>' : ''}</td><td>${a.patient.name}</td><td>${a.patient.age}</td><td><span class="severity-${a.patient.severity}">Severity ${a.patient.severity}</span></td><td>${a.patient.department}</td><td>Room ${a.room ? a.room.room_number : '<span style="color:#e67e22;">⏳ Waiting</span>'}</td><td><span class="badge badge-${a.status.replace('_', '-')}">${a.status.replace('_', ' ')}</span></td><td>${a.consultation_start_time ? new Date(a.consultation_start_time).toLocaleTimeString() : (a.assigned_time ? new Date(a.assigned_time).toLocaleTimeString() : 'N/A')}</td><td><button class="btn btn-success btn-sm" onclick="completeConsultation(${a.patient.id}, '${a.patient.name}')">✅ Complete</button> <a href="/patient/${a.patient.id}" class="btn btn-info btn-sm" style="background:#17a2b8; color:white; text-decoration:none; display:inline-block;">📋 View</a></td></tr>`).join('')}</tbody></td>`}
+                </div>
+            </div>`;
+        }
+        container.innerHTML = html;
+    }
+
+    function toggleDoctorPatients(doctorId) {
+        const panel = document.getElementById(`patients-${doctorId}`);
+        const icon = document.getElementById(`toggle-${doctorId}`);
+        if (panel.classList.contains('show')) {
+            panel.classList.remove('show');
+            icon.style.transform = 'rotate(0deg)';
+        } else {
+            panel.classList.add('show');
+            icon.style.transform = 'rotate(90deg)';
+        }
+    }
+
+    async function resetDoctors() {
+        if (confirm('⚠️ Reset all doctors to available status?')) {
+            const result = await fetchAPI('/api/admin/reset-doctors', { method: 'POST' });
+            if (result.success) {
+                showNotification(result.message, 'success');
+                loadDoctors();
+                if (typeof loadDashboard === 'function') loadDashboard();
+            } else {
+                showNotification('Error: ' + result.message, 'error');
+            }
+        }
+    }
+
+    async function completeConsultation(patientId, name) {
+        const needsAdmission = confirm(`Does ${name} need admission to hospital?\n\nOK = Admit\nCancel = Discharge`);
+        let stayHours = 0;
+        if (needsAdmission) stayHours = parseInt(prompt('Expected stay hours:', '24')) || 24;
+
+        const result = await fetchAPI(`/api/complete/${patientId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ needs_admission: needsAdmission, stay_hours: stayHours })
+        });
+        if (result.success) {
+            showNotification(`✅ Completed for ${name}`, 'success');
+            loadDoctors();
+            if (typeof loadDashboard === 'function') loadDashboard();
+        } else {
+            showNotification('Error: ' + result.message, 'error');
+        }
+    }
+
+    loadDoctors();
+    setInterval(loadDoctors, 10000);
+</script>
+{% endblock %}

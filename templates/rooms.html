@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Rooms - Hospital Queue Optimizer{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">🏥 Room & Bed Management</div>
+        <button class="btn btn-primary" onclick="loadRooms()">🔄 Refresh</button>
+    </div>
+    <div id="rooms-list">
+        <div class="loading">Loading rooms...</div>
+    </div>
+</div>
+
+<script>
+    async function loadRooms() {
+        const container = document.getElementById('rooms-list');
+        try {
+            const rooms = await fetchAPI('/api/rooms');
+            if (!rooms || rooms.length === 0) {
+                container.innerHTML = '<div class="empty-state">No rooms found</div>';
+                return;
+            }
+
+            const emergencyRooms = rooms.filter(r => r.is_emergency);
+            const examRooms = rooms.filter(r => !r.is_inpatient_bed && !r.is_emergency);
+            const inpatientRooms = rooms.filter(r => r.is_inpatient_bed);
+
+            let html = '';
+
+            if (emergencyRooms.length > 0) {
+                html += `<div class="card"><div class="card-title">🚨 Emergency Rooms</div><table class="data-table"><thead><tr><th>Room</th><th>Department</th><th>Status</th><th>Current Patient</th><th>Current Doctor</th></tr></thead><tbody>`;
+                emergencyRooms.forEach(r => {
+                    html += `<tr><td><strong>Room ${r.room_number}</strong></td><td>${r.department}</td><td><span class="badge badge-${r.status}">${r.status}</span></td><td>${r.current_patient_id ? `Patient #${r.current_patient_id}` : 'None'}</td><td>${r.current_doctor_id ? `Doctor #${r.current_doctor_id}` : 'None'}</td></tr>`;
+                });
+                html += `</tbody></table></div>`;
+            }
+
+            if (examRooms.length > 0) {
+                html += `<div class="card"><div class="card-title">🏥 Examination Rooms</div><table class="data-table"><thead><tr><th>Room</th><th>Department</th><th>Status</th><th>Current Patient</th><th>Current Doctor</th></tr></thead><tbody>`;
+                examRooms.forEach(r => {
+                    html += `<tr><td><strong>Room ${r.room_number}</strong></td><td>${r.department}</td><td><span class="badge badge-${r.status}">${r.status}</span></td><td>${r.current_patient_id ? `Patient #${r.current_patient_id}` : 'None'}</td><td>${r.current_doctor_id ? `Doctor #${r.current_doctor_id}` : 'None'}</td></tr>`;
+                });
+                html += `</tbody></table></div>`;
+            }
+
+            if (inpatientRooms.length > 0) {
+                html += `<div class="card"><div class="card-title">🛏️ Inpatient Beds / ICU</div><table class="data-table"><thead><td><th>Bed Number</th><th>Department</th><th>Status</th><th>Current Patient</th></tr></thead><tbody>`;
+                inpatientRooms.forEach(r => {
+                    html += `<tr><td><strong>${r.room_number}</strong></td><td>${r.department}</td><td><span class="badge badge-${r.status}">${r.status}</span></td><td>${r.current_patient_id ? `Patient #${r.current_patient_id}` : 'None'}</td></tr>`;
+                });
+                html += `</tbody></table></div>`;
+            }
+
+            container.innerHTML = html;
+        } catch (error) {
+            container.innerHTML = '<div class="empty-state">❌ Error loading rooms</div>';
+        }
+    }
+
+    loadRooms();
+    setInterval(loadRooms, 5000);
+</script>
+{% endblock %}

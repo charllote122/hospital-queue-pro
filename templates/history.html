@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Patient History - Hospital Queue Optimizer{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">📜 Patient Visit History</div>
+        <button class="btn btn-primary" onclick="searchPatients()">🔍 Search</button>
+    </div>
+    <div class="filter-group">
+        <input type="text" id="searchInput" class="filter-input" placeholder="Search by patient name or ID..."
+            onkeypress="if(event.key==='Enter') searchPatients()">
+    </div>
+    <div id="history-list">
+        <div class="empty-state">Enter a patient name or ID to search</div>
+    </div>
+</div>
+
+<script>
+    async function searchPatients() {
+        const query = document.getElementById('searchInput').value;
+        if (query.length < 2) {
+            document.getElementById('history-list').innerHTML = '<div class="empty-state">Please enter at least 2 characters to search</div>';
+            return;
+        }
+
+        const data = await fetchAPI(`/api/search?q=${encodeURIComponent(query)}`);
+        if (data.results && data.results.length > 0) {
+            const html = `<table class="data-table"><thead><tr><th>ID</th><th>Name</th><th>Age</th><th>Department</th><th>Severity</th><th>Status</th><th>Arrival Date</th><th>Action</th></tr></thead><tbody>${data.results.map(p => `<tr><td>#${p.id}</td><td><strong>${p.name}</strong></td><td>${p.age}</td><td>${p.department}</td><td><span class="severity-${p.severity}">${p.severity}</span></td><td><span class="badge badge-${p.status.replace('_', '-')}">${p.status.replace('_', ' ')}</span></td><td>${new Date(p.arrival_time).toLocaleDateString()}</td><td><a href="/patient/${p.id}" class="btn btn-info">📋 View Full Record</a></td></tr>`).join('')}</tbody></table>`;
+            document.getElementById('history-list').innerHTML = html;
+        } else {
+            document.getElementById('history-list').innerHTML = '<div class="empty-state">No patients found matching your search</div>';
+        }
+    }
+</script>
+{% endblock %}

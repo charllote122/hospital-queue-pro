@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Hospital Queue Optimizer{% endblock %}
+
+{% block content %}
+<div class="stats-bar">
+    <div class="stat-item">
+        <div class="stat-number" id="waiting-count">-</div>
+        <div class="stat-label">Waiting</div>
+    </div>
+    <div class="stat-item">
+        <div class="stat-number" id="consultation-count">-</div>
+        <div class="stat-label">In Consultation</div>
+    </div>
+    <div class="stat-item">
+        <div class="stat-number" id="admitted-count">-</div>
+        <div class="stat-label">Admitted</div>
+    </div>
+    <div class="stat-item">
+        <div class="stat-number" id="completed-count">-</div>
+        <div class="stat-label">Completed</div>
+    </div>
+    <div class="stat-item">
+        <div class="stat-number" id="available-doctors">-</div>
+        <div class="stat-label">Available Doctors</div>
+    </div>
+    <div class="stat-item">
+        <div class="stat-number" id="available-rooms">-</div>
+        <div class="stat-label">Available Rooms</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-title">🚨 Priority Queue (Next 10 Patients)</div>
+    <div id="queue-preview">
+        <div class="loading">Loading queue...</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-title">👨‍⚕️ Currently Assigned Patients</div>
+    <div id="assigned-preview">
+        <div class="loading">Loading assigned patients...</div>
+    </div>
+</div>
+
+<script>
+    let lastUpdateId = 0;
+
+    async function loadDashboard() {
+        try {
+            const stats = await fetchAPI('/api/statistics');
+            document.getElementById('waiting-count').textContent = stats.waiting_count || 0;
+            document.getElementById('consultation-count').textContent = stats.in_consultation_count || 0;
+            document.getElementById('admitted-count').textContent = stats.admitted_count || 0;
+            document.getElementById('completed-count').textContent = stats.completed_count || 0;
+            document.getElementById('available-doctors').textContent = stats.available_doctors || 0;
+            document.getElementById('available-rooms').textContent = stats.available_rooms || 0;
+
+            const queueData = await fetchAPI('/api/queue?limit=10');
+            if (queueData && queueData.length > 0) {
+                const queueHtml = `<table class="data-table"><thead><tr><th>ID</th><th>Name</th><th>Age</th><th>Severity</th><th>Department</th><th>Wait Time</th><th>Action</th></tr></thead><tbody>${queueData.map(p => `<tr><td>${p.id}</td><td>${p.name}</td><td>${p.age}</td><td><span class="severity-${p.severity}">Severity ${p.severity}</span></td><td>${p.department}</td><td>${p.waiting_time} min</td><td><button class="btn btn-success" onclick="assignPatient(${p.id})">Assign</button></td></tr>`).join('')}</tbody></table>`;
+                document.getElementById('queue-preview').innerHTML = queueHtml;
+            } else {
+                document.getElementById('queue-preview').innerHTML = '<div class="loading">No patients waiting</div>';
+            }
+
+            const assignedData = await fetchAPI('/api/assigned-patients');
+            const assignedPatients = assignedData.assigned || [];
+            if (assignedPatients.length > 0) {
+                const assignedHtml = `<table class="data-table"><thead><tr><th>Patient</th><th>Doctor</th><th>Room</th><th>Severity</th><th>Status</th><th>Action</th></tr></thead><tbody>${assignedPatients.map(a => `<tr><td><strong>${a.patient.name}</strong><br><small>ID: ${a.patient.id}</small></td><td><strong>${a.doctor ? a.doctor.name : 'N/A'}</strong></td><td>Room ${a.room ? a.room.room_number : 'N/A'}</td><td><span class="severity-${a.patient.severity}">${a.patient.severity}</span></td><td><span class="badge badge-${a.status.replace('_', '-')}">${a.status.replace('_', ' ')}</span></td><td><button class="btn btn-success btn-sm" onclick="completeConsultation(${a.patient.id}, '${a.patient.name}')">Complete</button></td></tr>`).join('')}</tbody></table>`;
+                document.getElementById('assigned-preview').innerHTML = assignedHtml;
+            } else {
+                document.getElementById('assigned-preview').innerHTML = '<div class="loading">No assigned patients</div>';
+            }
+        } catch (error) {
+            console.error('Dashboard error:', error);
+        }
+    }
+
+    async function assignPatient(id) {
+        const result = await fetchAPI(`/api/assign/${id}`, { method: 'POST' });
+        if (result.success) {
+            showNotification(result.message, 'success');
+            loadDashboard();
+            if (typeof loadDoctors === 'function') loadDoctors();
+        } else {
+            showNotification('Error: ' + result.message, 'error');
+        }
+    }
+
+    async function completeConsultation(patientId, name) {
+        const needsAdmission = confirm(`Does ${name} need admission to hospital?\n\nOK = Admit\nCancel = Discharge`);
+        let stayHours = 0;
+        if (needsAdmission) stayHours = parseInt(prompt('Expected stay hours:', '24')) || 24;
+
+        const result = await fetchAPI(`/api/complete/${patientId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ needs_admission: needsAdmission, stay_hours: stayHours })
+        });
+        if (result.success) {
+            showNotification(`✅ Completed for ${name}`, 'success');
+            loadDashboard();
+            if (typeof loadDoctors === 'function') loadDoctors();
+        } else {
+            showNotification('Error: ' + result.message, 'error');
+        }
+    }
+
+    loadDashboard();
+    setInterval(loadDashboard, 5000);
+    setInterval(async () => {
+        const response = await fetch(`/api/updates?last_id=${lastUpdateId}`);
+        const data = await response.json();
+        if (data.events && data.events.length > 0) {
+            lastUpdateId = data.last_id;
+            loadDashboard();
+        }
+    }, 2000);
+</script>
+{% endblock %}
